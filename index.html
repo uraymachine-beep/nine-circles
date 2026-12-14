@@ -538,7 +538,7 @@ function step(dt){var i,j,e,b;if(fin)return;
  for(i=room.portals.length-1;i>=0;i--){var pt=room.portals[i];pt.t-=dt;if(Math.random()<dt*20)parts.push({k:'f',x:pt.x+rnd(-14,14),y:pt.y+rnd(-8,8),vx:0,vy:rnd(-30,-10),t:0.4,max:0.4,s:rnd(1.5,3),fr:1,em:1,c:'255,40,20'});
   if(pt.t<=0){room.portals.splice(i,1);var ne2=spawnEnemy(pt.dis?{dis:pt.type,as:pt.dis}:pt.type,pt.x,pt.y);gore(pt.x,pt.y,6,10,ED[pt.type].gib);if(Math.random()<0.5)sfx('growl');if(ne2.boss)sfx('roar');}}
  if(!room.boss&&!room.cleared){room.spawnT-=dt;var cap=4+Math.floor(room.w*0.7)+Math.floor(room.sub/2);if(room.queue.length&&room.spawnT<=0&&en.length+room.portals.length<cap){var p2=findSpawn(140);openPortal(room.queue.shift(),p2.x,p2.y);room.spawnT=0.35;}}
- if(room.boss&&!room.bossOn){room.bossT-=dt;if(room.bossT<=0){room.bossOn=true;if(room.wd.boss==='lucifer'){openPortal('lucifer',W*0.76,DOORY+6,1.6);texts.push({x:W/2,y:H/2-50,s:'SHE IS MINE, PILGRIM.',c:'255,90,70',t:2.6,sz:16});}else openPortal(room.wd.boss,W*0.7,DOORY,1.2);sfx('roar');shake=6;}}
+ if(room.boss&&!room.bossOn){room.bossT-=dt;if(room.bossT<=0){room.bossOn=true;if(room.wd.boss==='lucifer'){openPortal('lucifer',W*0.76,DOORY+6,1.6);if(!room.asc)texts.push({x:W/2,y:H/2-50,s:'SHE IS MINE, PILGRIM.',c:'255,90,70',t:2.6,sz:16});}else openPortal(room.wd.boss,W*0.7,DOORY,1.2);sfx('roar');shake=6;}}
  if(!room.cleared&&!room.winT&&room.queue.length===0&&room.portals.length===0&&en.length===0&&(!room.boss||room.bossOn)){room.cleared=true;room.clearT=0;sfx('door');bank();run.scrap+=2+room.w;texts.push({x:W/2,y:H/2,s:'THE WAY OPENS',c:'255,80,50',t:1.6,sz:18});}
  if(room.cleared){room.clearT+=dt;room.doorA=Math.min(1,room.doorA+dt*1.5);}}
 
@@ -818,7 +818,7 @@ function renderLight(){var g=lx,i;g.setTransform(LS,0,0,LS,0,0);g.globalComposit
  for(i=0;i<tels.length;i++){var tl=tels[i];g.globalAlpha=0.45;g.drawImage(lightSpr,tl.x-tl.r*1.2,tl.y-tl.r*1.2,tl.r*2.4,tl.r*2.4);}
  for(i=0;i<room.portals.length;i++){var pt=room.portals[i];g.globalAlpha=0.6;g.drawImage(lightSpr,pt.x-40,pt.y-40,80,80);}
  for(i=0;i<room.haz.length;i++){var hz=room.haz[i];if(hz.kind==='fire'){g.globalAlpha=0.55*(0.85+0.15*Math.sin(T*7+hz.ph));g.drawImage(lightSpr,hz.x-hz.rx*2,hz.y-hz.rx*2,hz.rx*4,hz.rx*4);}}
- if(room.boss&&room.wd.boss==='lucifer'){g.globalAlpha=0.7+(beatriceFree>0?0.3:0);g.drawImage(lightSpr,X1-44-70,Y1-86-70,140,140);}
+ if(room.boss&&room.wd.boss==='lucifer'&&!room.asc){g.globalAlpha=0.7+(beatriceFree>0?0.3:0);g.drawImage(lightSpr,X1-44-70,Y1-86-70,140,140);}
  if(room.cleared){g.globalAlpha=0.7*room.doorA;g.drawImage(lightSpr,X1-60,DOORY-60,120,120);}
  for(i=0;i<en.length;i++){var e=en[i];if(e.burnT>0||e.stag>0||e.type==='heretic'){g.globalAlpha=0.5;g.drawImage(lightSpr,e.x-34,e.y-34,68,68);}}
  for(i=0;i<en.length;i++){e=en[i];if(e.spawnT>0)continue;var lr=e.boss?e.r*(e.type==='lucifer'?4.5:3.6):e.r*2.6;g.globalAlpha=e.boss?0.6:0.24;g.drawImage(lightSpr,e.x-lr,e.y-lr-(e.type==='lucifer'?40:0),lr*2,lr*2);}
@@ -1088,7 +1088,7 @@ function drawPause(g){overlayDim(g,0.42);var cx=W*0.3;txt(g,'PAUSED',cx,46,30,'#
  txt(g,'SLAIN '+run.kills+'   PUNISHED '+run.pun+'   ABSOLVED '+run.abs+'   OBOLS '+Math.floor(run.scrap),cx,78,9.5,'#c0a8a0');for(var i=0;i<Math.min(list.length,15);i++)txt(g,list[i],cx,104+i*15,9,'#e8c060');
  var bx=W*0.69-110,by=44;btn(g,bx,by,220,46,'RESUME',function(){state='play';},{hot:1,sz:18});btn(g,bx,by+56,220,36,'SOUND: '+(save.mute?'OFF':'ON'),function(){setMute(!save.mute);},{sz:12});btn(g,bx,by+102,220,36,'FLEE TO THE SURFACE',function(){bank();save.best=Math.max(save.best,run.stage+1);persist();toMenu();},{sz:12});
  drawBrightCtl(g,bx,by+164,220);
- txt(g,'Nine Circles v2.3  errors '+errCount+'  fixes '+wdFixes+'/'+wdKills+'  fps '+Math.round(fps),W*0.3,H-34,8,'#706058');txt(g,'dbg: '+(errLog.length?errLog[errLog.length-1].slice(0,92):'none'),W*0.3,H-22,8,'#806860');if(errLog.length>1)txt(g,errLog[errLog.length-2].slice(0,92),W*0.3,H-11,7,'#605048');}
+ txt(g,'Nine Circles v2.4  errors '+errCount+'  fixes '+wdFixes+'/'+wdKills+'  fps '+Math.round(fps),W*0.3,H-34,8,'#706058');txt(g,'dbg: '+(errLog.length?errLog[errLog.length-1].slice(0,92):'none'),W*0.3,H-22,8,'#806860');if(errLog.length>1)txt(g,errLog[errLog.length-2].slice(0,92),W*0.3,H-11,7,'#605048');}
 function drawEnd(g){var won=state==='win',cx=W*0.3;overlayDim(g,won?0.72:0.62);if(!won){g.globalAlpha=0.5;g.drawImage(redC,0,0,W,H);g.globalAlpha=1;}
  if(won){txt(g,'BEATRICE IS FREE',cx,H*0.2,28,'#f0e8d8');var EL=['Lucifer falls silent in the ice of Cocytus.','The chains break, and Beatrice takes Dante by the hand.','Together they climb out of the dark,','and come forth to see again the stars.'];for(var ei=0;ei<EL.length;ei++)txt(g,EL[ei],cx,H*0.2+30+ei*15,9.5,'#d8c8b8','center','normal');}
  else{txt(g,'YOUR SOUL IS FORFEIT',cx,H*0.28,26,'#d01010');txt(g,'Hell claims another pilgrim. Beatrice waits in the ice.',cx,H*0.28+34,9.5,'#c0a8a0');}
@@ -3655,6 +3655,14 @@ if(DEBUG){window.__cb.prologue=function(){return state==='intro'&&PRO22?{page:PR
 // pushed away from its target: Dante's facing (and the crossbow) swung away from the aim/move
 // direction, the autopilot aim drifted, and enemies turned away from Dante.
 angDiff=function(a,b){var d=b-a;if(!isFinite(d))return 0;if(d>Math.PI||d<-Math.PI){d=((d+Math.PI)%6.283185307179586+6.283185307179586)%6.283185307179586-Math.PI;}return d;};
+
+// ======================= v2.4: no captive Beatrice in the Ascent =======================
+// The captive Beatrice in her iron gibbet (drawBeatrice) and her spotlight are drawn whenever
+// room.boss && room.wd.boss==='lucifer'. Ascent Circle IX reuses the Circle IX world (w=8),
+// so Uriel's boss room (stage 38) showed her chained up. Skip both on any Ascent room.
+// In the Ascent she is the halo on Dante (p11.js). The descent Lucifer room is unchanged.
+var _drawBeatrice24=drawBeatrice;
+drawBeatrice=function(g){if(room&&(room.asc||(typeof inAsc==='function'&&inAsc()&&run&&run.asc)))return;return _drawBeatrice24(g);};
 
 })();
 </script><script>
