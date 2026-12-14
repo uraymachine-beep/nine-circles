@@ -1088,7 +1088,7 @@ function drawPause(g){overlayDim(g,0.42);var cx=W*0.3;txt(g,'PAUSED',cx,46,30,'#
  txt(g,'SLAIN '+run.kills+'   PUNISHED '+run.pun+'   ABSOLVED '+run.abs+'   OBOLS '+Math.floor(run.scrap),cx,78,9.5,'#c0a8a0');for(var i=0;i<Math.min(list.length,15);i++)txt(g,list[i],cx,104+i*15,9,'#e8c060');
  var bx=W*0.69-110,by=44;btn(g,bx,by,220,46,'RESUME',function(){state='play';},{hot:1,sz:18});btn(g,bx,by+56,220,36,'SOUND: '+(save.mute?'OFF':'ON'),function(){setMute(!save.mute);},{sz:12});btn(g,bx,by+102,220,36,'FLEE TO THE SURFACE',function(){bank();save.best=Math.max(save.best,run.stage+1);persist();toMenu();},{sz:12});
  drawBrightCtl(g,bx,by+164,220);
- txt(g,'Nine Circles v2.1  errors '+errCount+'  fixes '+wdFixes+'/'+wdKills+'  fps '+Math.round(fps),W*0.3,H-34,8,'#706058');txt(g,'dbg: '+(errLog.length?errLog[errLog.length-1].slice(0,92):'none'),W*0.3,H-22,8,'#806860');if(errLog.length>1)txt(g,errLog[errLog.length-2].slice(0,92),W*0.3,H-11,7,'#605048');}
+ txt(g,'Nine Circles v2.2  errors '+errCount+'  fixes '+wdFixes+'/'+wdKills+'  fps '+Math.round(fps),W*0.3,H-34,8,'#706058');txt(g,'dbg: '+(errLog.length?errLog[errLog.length-1].slice(0,92):'none'),W*0.3,H-22,8,'#806860');if(errLog.length>1)txt(g,errLog[errLog.length-2].slice(0,92),W*0.3,H-11,7,'#605048');}
 function drawEnd(g){var won=state==='win',cx=W*0.3;overlayDim(g,won?0.72:0.62);if(!won){g.globalAlpha=0.5;g.drawImage(redC,0,0,W,H);g.globalAlpha=1;}
  if(won){txt(g,'BEATRICE IS FREE',cx,H*0.2,28,'#f0e8d8');var EL=['Lucifer falls silent in the ice of Cocytus.','The chains break, and Beatrice takes Dante by the hand.','Together they climb out of the dark,','and come forth to see again the stars.'];for(var ei=0;ei<EL.length;ei++)txt(g,EL[ei],cx,H*0.2+30+ei*15,9.5,'#d8c8b8','center','normal');}
  else{txt(g,'YOUR SOUL IS FORFEIT',cx,H*0.28,26,'#d01010');txt(g,'Hell claims another pilgrim. Beatrice waits in the ice.',cx,H*0.28+34,9.5,'#c0a8a0');}
@@ -3579,6 +3579,75 @@ drawMichael21=function(g,e){_drawMichael21b(g,e);if(e.st==='xcut21'){g.save();g.
 // Raphael's censers heal him; with realistic loadouts the old heal rate out-healed the player. Halved.
 var _aiHolyBoss21r=aiHolyBoss;
 aiHolyBoss=function(e,dt,sm,d,ux,uy){var before=e.hp;_aiHolyBoss21r(e,dt,sm,d,ux,uy);if(e.type==='raphael'&&e.hp>before){e.hp=before+(e.hp-before)*0.5;}}
+
+
+// ======================= v2.2: prologue on every new game, tap to continue =======================
+var PRO22=null; // {page,t,rev}
+var PRO_GUARD22=0.6;
+var PRO_STORY22=['FLORENCE, IN THE YEAR OF OUR LORD 1300.','',
+ 'Dante comes home from the Crusade to find his house burned and Beatrice, his wife, slain.',
+ 'Something not of this world tore her soul from her body and dragged it below.',
+ 'Lucifer means to keep her in the ice forever.',
+ 'With a blessed crossbow and his own sins upon his back, Dante descends.',
+ 'ABANDON ALL HOPE, YE WHO ENTER HERE.'];
+var PRO_HELP22=[['LEFT THUMB: MOVE        RIGHT THUMB: AIM & FIRE',13,'#e8c060',1],
+ ['You fire only while your right thumb is down. Move and shoot at the same time.',9.5,'#c8a860',0],
+ ['Bolts fire in volleys, then Dante cranks the windlass.  FLASK hurls holy water where you aim.',9.5,'#c8a860',0],
+ ['Touch STAGGERED sinners to finish them: PUNISH when wounded, ABSOLVE when strong.',9.5,'#c8a860',0]];
+function startPrologue22(){newRun();state='intro';uiDelay=0.5;PRO22={page:0,t:0,rev:0};CARD14&&(CARD14.t=0);}
+function proRevealDone22(){if(!PRO22)return true;var n=PRO22.page===0?PRO_STORY22.length:PRO_HELP22.length;return PRO22.rev>=n;}
+function proTap22(){if(state!=='intro'||!PRO22)return;if(PRO22.t<PRO_GUARD22)return;
+ if(!proRevealDone22()){PRO22.rev=99;return;}
+ if(PRO22.page===0){PRO22.page=1;PRO22.t=0;PRO22.rev=0;return;}
+ save.seenIntro=true;persist();PRO22=null;state='play';if(CARD14)CARD14.t=0;releaseSticks();}
+// menu DESCEND
+var _drawMenu22=drawMenu;
+drawMenu=function(g){var pend=false;_drawMenu22(g);
+ // replace the DESCEND button handler by re-registering over the same rect
+ try{var bw=230,bx=W*0.69-bw/2,by=40;for(var i=0;i<ui.length;i++){var b=ui[i];if(Math.abs(b.x-bx)<1&&Math.abs(b.y-by)<1&&Math.abs(b.w-bw)<1){b.fn=function(){startPrologue22();};}}
+ }catch(e){logErr('menu22',e);}};
+// end screen DESCEND AGAIN
+var _drawEnd22=drawEnd;
+drawEnd=function(g){_drawEnd22(g);try{if(uiDelay<=0){var bx=W*0.69-100,by=62;for(var i=0;i<ui.length;i++){var b=ui[i];if(Math.abs(b.x-bx)<1&&Math.abs(b.y-by)<1&&Math.abs(b.w-200)<1){b.fn=function(){startPrologue22();};}}}}catch(e){logErr('end22',e);}};
+window.addEventListener('keydown',function(ev){if(state==='menu'&&ev.code==='Enter'){startPrologue22();}
+ if(state==='intro'&&(ev.code==='Space'||ev.code==='Enter'||ev.code==='KeyJ'||ev.code==='KeyK')){ev.preventDefault();ev.stopImmediatePropagation();proTap22();}},true);
+cv.addEventListener('pointerdown',function(ev){if(state==='intro'&&PRO22){ev.preventDefault();ev.stopImmediatePropagation();proTap22();}},{passive:false,capture:true});
+// timer + freeze cards while prologue is up
+var _update22=update;
+update=function(dt){if(state==='intro'&&PRO22){PRO22.t+=dt;PRO22.rev+=dt*3.0;if(CARD14)CARD14.t=0;}
+ if(state==='intro'&&PRO22&&typeof auto!=='undefined'&&auto&&PRO22.t>0.2){save.seenIntro=true;PRO22=null;state='play';}
+ return _update22(dt);};
+// drawing
+drawIntro=function(g){overlayDim(g,0.985);
+ if(!PRO22)PRO22={page:0,t:0,rev:99};
+ var k=Math.min(1,H/390),i;
+ var lines=PRO22.page===0?PRO_STORY22.length:PRO_HELP22.length;
+ var shown=Math.floor(PRO22.rev);
+ if(PRO22.page===0){
+  var lh=22*k,total=PRO_STORY22.length*lh,y0=(H-total)/2-10*k+lh/2;
+  for(i=0;i<PRO_STORY22.length;i++){if(i>=shown)break;var s=PRO_STORY22[i];if(!s)continue;
+   var sz=(i===0?15:13)*k;g.font=(i===0||i===6?'bold ':'')+sz+'px serif';
+   var wl=wrapText14(g,s,W-60);var yy=y0+i*lh-(wl.length-1)*sz*0.55;
+   for(var j=0;j<wl.length;j++)txt(g,wl[j],W/2,yy+j*sz*1.15,sz,i===0?'#ff4030':(i===6?'#f0e0d8':'#c8b0a8'),'center',i===0||i===6?'bold':'normal');}
+ } else {
+  txt(g,'HOW TO PLAY',W/2,H*0.2,18*k,'#f0e0d8');
+  var y=H*0.2+40*k;
+  for(i=0;i<PRO_HELP22.length;i++){if(i>=shown)break;var Hp=PRO_HELP22[i];g.font=(Hp[3]?'bold ':'')+(Hp[1]*k*1.1)+'px serif';var wl2=wrapText14(g,Hp[0],W-60);
+   for(var j2=0;j2<wl2.length;j2++){txt(g,wl2[j2],W/2,y,Hp[1]*k*1.1,Hp[2],'center',Hp[3]?'bold':'normal');y+=Hp[1]*k*1.6;}
+   y+=10*k;}
+ }
+ var ready=PRO22.t>PRO_GUARD22,pu=0.55+0.45*Math.sin(T*4.5);
+ var last=PRO22.page===1;
+ var label=!proRevealDone22()?'TAP TO REVEAL':(last?'TAP TO BEGIN':'TAP TO CONTINUE');
+ g.globalAlpha=ready?(0.65+0.35*pu):0.3;txt(g,label,W/2,H-22,13*k,'#f0c8a0');g.globalAlpha=1;
+ // page dots
+ for(i=0;i<2;i++){g.fillStyle=i===PRO22.page?'#c8a060':'#4a2a24';circ(g,W/2-8+i*16,H-44,3);}
+};
+if(typeof drawEndTally==='function'){var _drawEndTally22=drawEndTally;
+drawEndTally=function(){_drawEndTally22();try{if(uiDelay<=0){var bx=W*0.69-100,by=62;for(var i=0;i<ui.length;i++){var b=ui[i];if(Math.abs(b.x-bx)<1&&Math.abs(b.y-by)<1&&Math.abs(b.w-200)<1){b.fn=function(){startPrologue22();};}}}}catch(e){logErr('tally22',e);}};}
+if(DEBUG){window.__cb.prologue=function(){return state==='intro'&&PRO22?{page:PRO22.page,t:+PRO22.t.toFixed(2),done:proRevealDone22()}:null;};
+ window.__cb.dismissPrologue=function(){if(state==='intro'){save.seenIntro=true;PRO22=null;state='play';if(CARD14)CARD14.t=0;}};
+ window.__cb.startPrologue=function(){startPrologue22();};}
 
 })();
 </script><script>
