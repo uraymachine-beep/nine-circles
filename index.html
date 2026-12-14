@@ -1088,7 +1088,7 @@ function drawPause(g){overlayDim(g,0.42);var cx=W*0.3;txt(g,'PAUSED',cx,46,30,'#
  txt(g,'SLAIN '+run.kills+'   PUNISHED '+run.pun+'   ABSOLVED '+run.abs+'   OBOLS '+Math.floor(run.scrap),cx,78,9.5,'#c0a8a0');for(var i=0;i<Math.min(list.length,15);i++)txt(g,list[i],cx,104+i*15,9,'#e8c060');
  var bx=W*0.69-110,by=44;btn(g,bx,by,220,46,'RESUME',function(){state='play';},{hot:1,sz:18});btn(g,bx,by+56,220,36,'SOUND: '+(save.mute?'OFF':'ON'),function(){setMute(!save.mute);},{sz:12});btn(g,bx,by+102,220,36,'FLEE TO THE SURFACE',function(){bank();save.best=Math.max(save.best,run.stage+1);persist();toMenu();},{sz:12});
  drawBrightCtl(g,bx,by+164,220);
- txt(g,'Nine Circles v1.2.1  errors '+errCount+'  fixes '+wdFixes+'/'+wdKills+'  fps '+Math.round(fps),W*0.3,H-34,8,'#706058');txt(g,'dbg: '+(errLog.length?errLog[errLog.length-1].slice(0,92):'none'),W*0.3,H-22,8,'#806860');if(errLog.length>1)txt(g,errLog[errLog.length-2].slice(0,92),W*0.3,H-11,7,'#605048');}
+ txt(g,'Nine Circles v1.3  errors '+errCount+'  fixes '+wdFixes+'/'+wdKills+'  fps '+Math.round(fps),W*0.3,H-34,8,'#706058');txt(g,'dbg: '+(errLog.length?errLog[errLog.length-1].slice(0,92):'none'),W*0.3,H-22,8,'#806860');if(errLog.length>1)txt(g,errLog[errLog.length-2].slice(0,92),W*0.3,H-11,7,'#605048');}
 function drawEnd(g){var won=state==='win',cx=W*0.3;overlayDim(g,won?0.72:0.62);if(!won){g.globalAlpha=0.5;g.drawImage(redC,0,0,W,H);g.globalAlpha=1;}
  if(won){txt(g,'BEATRICE IS FREE',cx,H*0.2,28,'#f0e8d8');var EL=['Lucifer falls silent in the ice of Cocytus.','The chains break, and Beatrice takes Dante by the hand.','Together they climb out of the dark,','and come forth to see again the stars.'];for(var ei=0;ei<EL.length;ei++)txt(g,EL[ei],cx,H*0.2+30+ei*15,9.5,'#d8c8b8','center','normal');}
  else{txt(g,'YOUR SOUL IS FORFEIT',cx,H*0.28,26,'#d01010');txt(g,'Hell claims another pilgrim. Beatrice waits in the ice.',cx,H*0.28+34,9.5,'#c0a8a0');}
@@ -1564,6 +1564,83 @@ drawHud=function(g){_drawHud2(g);var b=banner;if(b&&b.virg&&state==='play'){var 
   txt(g,b.a,W/2,top+6,20,'#f0e0d8');txt(g,'VIRGIL',W/2,top+26,8,'#c8a060');
   for(var i=0;i<b.virg.length;i++)txt(g,b.virg[i],W/2,top+42+i*14,10,i===b.virg.length-1&&b.virg.length>2?'#d8b8a0':'#d8c8c0','center','italic');
   g.restore();}};
+
+
+// ======================= v1.3: circle checkpoints + level select =======================
+var CIRCLE_START=[0,3,7,11,15,19,23,27,31];
+var CIRCLE_NAMES=['LIMBO','LUST','GLUTTONY','GREED','WRATH','HERESY','VIOLENCE','FRAUD','TREACHERY'];
+var CIRCLE_ROMAN=['I','II','III','IV','V','VI','VII','VIII','IX'];
+function circleOfStage(s){return STAGES[clamp(s,0,NSTAGE-1)].w;}
+function circleStartOf(s){return CIRCLE_START[circleOfStage(s)];}
+var respawnMsg=null, ckGuard=false;
+function cloneRun(r){return JSON.parse(JSON.stringify(r));}
+function saveCheckpoint(s){try{save.ckpt={stage:s,circle:circleOfStage(s),run:cloneRun(run),at:Date.now()};persist();}catch(e){logErr('ckpt',e);}}
+function validCkpt(){var c=save.ckpt;return !!(c&&c.run&&typeof c.stage==='number'&&c.stage>=0&&c.stage<NSTAGE&&CIRCLE_START.indexOf(c.stage)>=0);}
+// record checkpoint when a circle's first room starts
+var _startStage13=startStage;
+startStage=function(s){_startStage13(s);try{if(run&&room&&!room.menu&&room.sub===0&&!room.boss){saveCheckpoint(run.stage);}}catch(e){logErr('ckptStart',e);}};
+function enterRunShell(){releaseSticks();pendingLvl=0;fin=null;trans=null;slowT=0;lockH=true;state='play';droneLevel(0.2);}
+function respawnAtCheckpoint(){
+ var c=save.ckpt;run=cloneRun(c.run);run.ups=run.ups||{};
+ P.dead=false;P.deathT=0;P.hp=run.maxHp;P.inv=2.5;
+ enterRunShell();startStage(c.stage);P.hp=run.maxHp;P.clip=run.clip;P.reloadT=0;
+ redF=0;respawnMsg={t:3.2,txt:'YOU RISE AGAIN AT THE GATE OF CIRCLE '+CIRCLE_ROMAN[circleOfStage(c.stage)]+'  \u2014  '+CIRCLE_NAMES[circleOfStage(c.stage)]};
+}
+var _endRun13=endRun;
+endRun=function(won){
+ if(!won&&run&&validCkpt()&&!ckGuard){ckGuard=true;try{respawnAtCheckpoint();ckGuard=false;return;}catch(e){ckGuard=false;logErr('respawn',e);}}
+ if(won){save.ckpt=null;persist();}
+ return _endRun13(won);};
+function continueCheckpoint(){if(!validCkpt())return;save.seenIntro=true;respawnAtCheckpoint();respawnMsg={t:3.0,txt:'THE DESCENT CONTINUES AT CIRCLE '+CIRCLE_ROMAN[circleOfStage(save.ckpt.stage)]+'  \u2014  '+CIRCLE_NAMES[circleOfStage(save.ckpt.stage)]};}
+// level select loadouts: [upgrade id, count] per circle
+var LS_LOADOUT=[
+ [],
+ [['dmg',1],['hp',1]],
+ [['dmg',1],['rate',1],['hp',1],['multi',1]],
+ [['dmg',2],['rate',1],['hp',2],['multi',1],['quiver',1]],
+ [['dmg',2],['rate',2],['hp',2],['multi',1],['quiver',1],['ric',1]],
+ [['dmg',3],['rate',2],['hp',3],['multi',1],['quiver',1],['ric',1],['pierce',1]],
+ [['dmg',3],['rate',2],['hp',3],['multi',2],['quiver',1],['ric',1],['pierce',1],['crit',1]],
+ [['dmg',4],['rate',3],['hp',4],['multi',2],['quiver',2],['ric',2],['pierce',1],['crit',1],['blades',1]],
+ [['dmg',4],['rate',3],['hp',4],['multi',2],['quiver',2],['ric',2],['pierce',2],['crit',2],['blades',1],['leech',1]]];
+function startAtCircle(c){
+ c=clamp(c,0,8);newRun();save.seenIntro=true;state='play';
+ var L=LS_LOADOUT[c];for(var i=0;i<L.length;i++){var u=UPS.filter(function(x){return x.id===L[i][0];})[0];if(!u)continue;for(var k=0;k<L[i][1];k++){run.ups[u.id]=(run.ups[u.id]||0)+1;u.f();}}
+ run.lvl=1+Math.round(L.reduce(function(a,b){return a+b[1];},0));
+ pendingLvl=0;startStage(CIRCLE_START[c]);P.hp=run.maxHp;P.clip=run.clip;
+}
+// ---------- rendering ----------
+var _render13=render;
+render=function(){
+ if(state==='levelsel'){var g=ctx;ui=[];g.setTransform(1,0,0,1,0,0);g.fillStyle='#000';g.fillRect(0,0,cv.width,cv.height);var s=SC*DPR;g.setTransform(s,0,0,s,0,0);renderWorld();drawLevelSelect(g);return;}
+ _render13();
+ try{if(respawnMsg&&state==='play'){respawnMsg.t-=1/60;if(respawnMsg.t<=0)respawnMsg=null;else{var a=Math.min(1,respawnMsg.t*1.5);ctx.save();ctx.setTransform(SC*DPR,0,0,SC*DPR,0,0);ctx.globalAlpha=a*0.55;ctx.fillStyle='#000';ctx.fillRect(0,Y1-40,W,30);ctx.globalAlpha=a;txt(ctx,respawnMsg.txt,W/2,Y1-25,14,'#f0d8c8');ctx.restore();}}}catch(e){logErr('respawnMsg',e);}
+};
+function drawLevelSelect(g){
+ overlayDim(g,0.78);
+ txt(g,'LEVEL SELECT',W/2,26,24,'#e8d8d0');txt(g,'Choose a circle of Hell. Later circles begin with a stronger loadout.',W/2,48,9,'#b09890','center','normal');
+ var cols=3,gap=12,bw=Math.min(230,(W-SAFEL-SAFER-40-gap*(cols-1))/cols),bh=62,x0=(W-(bw*cols+gap*(cols-1)))/2,y0=64;
+ for(var i=0;i<9;i++){(function(i){var col=i%cols,row=(i/cols)|0,x=x0+col*(bw+gap),y=y0+row*(bh+10);
+  var hot=validCkpt()&&save.ckpt.circle===i;
+  g.fillStyle=hot?'rgba(110,12,8,0.94)':'rgba(26,10,10,0.92)';rr(g,x,y,bw,bh,7);g.fill();g.strokeStyle=hot?'#ff4030':'#7a2a22';g.lineWidth=1.5;rr(g,x+0.75,y+0.75,bw-1.5,bh-1.5,7);g.stroke();
+  g.fillStyle='rgba(140,10,8,0.55)';g.fillRect(x+1,y+bh-4,bw-2,3);
+  txt(g,CIRCLE_ROMAN[i],x+24,y+bh/2+1,24,'#c0201a');
+  txt(g,CIRCLE_NAMES[i],x+46,y+24,15,'#f0e0d8','left');
+  txt(g,i===8?'Lucifer & Beatrice':(i===6?'River, Wood, Burning Sand':'Circle '+(i+1)),x+46,y+43,9,'#b09088','left','normal');
+  ui.push({x:x,y:y,w:bw,h:bh,fn:function(){startAtCircle(i);}});})(i);}
+ btn(g,W/2-80,y0+3*(bh+10)+2,160,38,'BACK',function(){state='menu';uiDelay=0.2;},{sz:14});
+}
+// menu buttons
+var _drawMenu13=drawMenu;
+drawMenu=function(g){_drawMenu13(g);try{
+ var bw=230,bx=W*0.69-bw/2;
+ btn(g,bx,252,bw,36,'LEVEL SELECT',function(){state='levelsel';uiDelay=0.2;},{sz:14});
+ if(validCkpt()){var c=save.ckpt.circle;btn(g,bx,293,bw,36,'CONTINUE  \u00b7  CIRCLE '+CIRCLE_ROMAN[c],function(){continueCheckpoint();},{hot:1,sz:13});}
+}catch(e){logErr('menu13',e);}};
+// death screen is replaced by respawn; add respawn option only if checkpoint missing (unchanged otherwise)
+var _onBack13=window['__onBack'];
+window['__onBack']=function(){if(state==='levelsel'){state='menu';return true;}return _onBack13?_onBack13():false;};
+if(DEBUG){window.__cb.ckpt=function(){return save.ckpt?{stage:save.ckpt.stage,circle:save.ckpt.circle,lvl:save.ckpt.run.lvl,dmg:save.ckpt.run.dmg}:null;};window.__cb.die=function(){god=false;P.inv=0;P.hp=0;P.dead=true;P.deathT=0.05;};window.__cb.levelSel=function(c){startAtCircle(c);};window.__cb.showLevelSel=function(){state='levelsel';};window.__cb.runInfo=function(){return run?{stage:run.stage,lvl:run.lvl,dmg:run.dmg,maxHp:run.maxHp,multi:run.multi,hp:P.hp,state:state}:null;};}
 
 })();
 </script><script>
