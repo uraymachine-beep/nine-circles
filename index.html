@@ -1088,7 +1088,7 @@ function drawPause(g){overlayDim(g,0.42);var cx=W*0.3;txt(g,'PAUSED',cx,46,30,'#
  txt(g,'SLAIN '+run.kills+'   PUNISHED '+run.pun+'   ABSOLVED '+run.abs+'   OBOLS '+Math.floor(run.scrap),cx,78,9.5,'#c0a8a0');for(var i=0;i<Math.min(list.length,15);i++)txt(g,list[i],cx,104+i*15,9,'#e8c060');
  var bx=W*0.69-110,by=44;btn(g,bx,by,220,46,'RESUME',function(){state='play';},{hot:1,sz:18});btn(g,bx,by+56,220,36,'SOUND: '+(save.mute?'OFF':'ON'),function(){setMute(!save.mute);},{sz:12});btn(g,bx,by+102,220,36,'FLEE TO THE SURFACE',function(){bank();save.best=Math.max(save.best,run.stage+1);persist();toMenu();},{sz:12});
  drawBrightCtl(g,bx,by+164,220);
- txt(g,'Nine Circles v2.2  errors '+errCount+'  fixes '+wdFixes+'/'+wdKills+'  fps '+Math.round(fps),W*0.3,H-34,8,'#706058');txt(g,'dbg: '+(errLog.length?errLog[errLog.length-1].slice(0,92):'none'),W*0.3,H-22,8,'#806860');if(errLog.length>1)txt(g,errLog[errLog.length-2].slice(0,92),W*0.3,H-11,7,'#605048');}
+ txt(g,'Nine Circles v2.3  errors '+errCount+'  fixes '+wdFixes+'/'+wdKills+'  fps '+Math.round(fps),W*0.3,H-34,8,'#706058');txt(g,'dbg: '+(errLog.length?errLog[errLog.length-1].slice(0,92):'none'),W*0.3,H-22,8,'#806860');if(errLog.length>1)txt(g,errLog[errLog.length-2].slice(0,92),W*0.3,H-11,7,'#605048');}
 function drawEnd(g){var won=state==='win',cx=W*0.3;overlayDim(g,won?0.72:0.62);if(!won){g.globalAlpha=0.5;g.drawImage(redC,0,0,W,H);g.globalAlpha=1;}
  if(won){txt(g,'BEATRICE IS FREE',cx,H*0.2,28,'#f0e8d8');var EL=['Lucifer falls silent in the ice of Cocytus.','The chains break, and Beatrice takes Dante by the hand.','Together they climb out of the dark,','and come forth to see again the stars.'];for(var ei=0;ei<EL.length;ei++)txt(g,EL[ei],cx,H*0.2+30+ei*15,9.5,'#d8c8b8','center','normal');}
  else{txt(g,'YOUR SOUL IS FORFEIT',cx,H*0.28,26,'#d01010');txt(g,'Hell claims another pilgrim. Beatrice waits in the ice.',cx,H*0.28+34,9.5,'#c0a8a0');}
@@ -3648,6 +3648,13 @@ drawEndTally=function(){_drawEndTally22();try{if(uiDelay<=0){var bx=W*0.69-100,b
 if(DEBUG){window.__cb.prologue=function(){return state==='intro'&&PRO22?{page:PRO22.page,t:+PRO22.t.toFixed(2),done:proRevealDone22()}:null;};
  window.__cb.dismissPrologue=function(){if(state==='intro'){save.seenIntro=true;PRO22=null;state='play';if(CARD14)CARD14.t=0;}};
  window.__cb.startPrologue=function(){startPrologue22();};}
+
+// ======================= v2.3: crossbow faces the aim direction =======================
+// p10b.js (v2.0) redeclared angDiff(a,b) with the arguments reversed (a-b instead of b-a).
+// turn() relies on angDiff returning the signed step from a toward b, so since v2.0 every turn()
+// pushed away from its target: Dante's facing (and the crossbow) swung away from the aim/move
+// direction, the autopilot aim drifted, and enemies turned away from Dante.
+angDiff=function(a,b){var d=b-a;if(!isFinite(d))return 0;if(d>Math.PI||d<-Math.PI){d=((d+Math.PI)%6.283185307179586+6.283185307179586)%6.283185307179586-Math.PI;}return d;};
 
 })();
 </script><script>
