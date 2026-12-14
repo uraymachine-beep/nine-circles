@@ -1088,7 +1088,7 @@ function drawPause(g){overlayDim(g,0.42);var cx=W*0.3;txt(g,'PAUSED',cx,46,30,'#
  txt(g,'SLAIN '+run.kills+'   PUNISHED '+run.pun+'   ABSOLVED '+run.abs+'   OBOLS '+Math.floor(run.scrap),cx,78,9.5,'#c0a8a0');for(var i=0;i<Math.min(list.length,15);i++)txt(g,list[i],cx,104+i*15,9,'#e8c060');
  var bx=W*0.69-110,by=44;btn(g,bx,by,220,46,'RESUME',function(){state='play';},{hot:1,sz:18});btn(g,bx,by+56,220,36,'SOUND: '+(save.mute?'OFF':'ON'),function(){setMute(!save.mute);},{sz:12});btn(g,bx,by+102,220,36,'FLEE TO THE SURFACE',function(){bank();save.best=Math.max(save.best,run.stage+1);persist();toMenu();},{sz:12});
  drawBrightCtl(g,bx,by+164,220);
- txt(g,'Nine Circles v1.3  errors '+errCount+'  fixes '+wdFixes+'/'+wdKills+'  fps '+Math.round(fps),W*0.3,H-34,8,'#706058');txt(g,'dbg: '+(errLog.length?errLog[errLog.length-1].slice(0,92):'none'),W*0.3,H-22,8,'#806860');if(errLog.length>1)txt(g,errLog[errLog.length-2].slice(0,92),W*0.3,H-11,7,'#605048');}
+ txt(g,'Nine Circles v1.4  errors '+errCount+'  fixes '+wdFixes+'/'+wdKills+'  fps '+Math.round(fps),W*0.3,H-34,8,'#706058');txt(g,'dbg: '+(errLog.length?errLog[errLog.length-1].slice(0,92):'none'),W*0.3,H-22,8,'#806860');if(errLog.length>1)txt(g,errLog[errLog.length-2].slice(0,92),W*0.3,H-11,7,'#605048');}
 function drawEnd(g){var won=state==='win',cx=W*0.3;overlayDim(g,won?0.72:0.62);if(!won){g.globalAlpha=0.5;g.drawImage(redC,0,0,W,H);g.globalAlpha=1;}
  if(won){txt(g,'BEATRICE IS FREE',cx,H*0.2,28,'#f0e8d8');var EL=['Lucifer falls silent in the ice of Cocytus.','The chains break, and Beatrice takes Dante by the hand.','Together they climb out of the dark,','and come forth to see again the stars.'];for(var ei=0;ei<EL.length;ei++)txt(g,EL[ei],cx,H*0.2+30+ei*15,9.5,'#d8c8b8','center','normal');}
  else{txt(g,'YOUR SOUL IS FORFEIT',cx,H*0.28,26,'#d01010');txt(g,'Hell claims another pilgrim. Beatrice waits in the ice.',cx,H*0.28+34,9.5,'#c0a8a0');}
@@ -1641,6 +1641,70 @@ drawMenu=function(g){_drawMenu13(g);try{
 var _onBack13=window['__onBack'];
 window['__onBack']=function(){if(state==='levelsel'){state='menu';return true;}return _onBack13?_onBack13():false;};
 if(DEBUG){window.__cb.ckpt=function(){return save.ckpt?{stage:save.ckpt.stage,circle:save.ckpt.circle,lvl:save.ckpt.run.lvl,dmg:save.ckpt.run.dmg}:null;};window.__cb.die=function(){god=false;P.inv=0;P.hp=0;P.dead=true;P.deathT=0.05;};window.__cb.levelSel=function(c){startAtCircle(c);};window.__cb.showLevelSel=function(){state='levelsel';};window.__cb.runInfo=function(){return run?{stage:run.stage,lvl:run.lvl,dmg:run.dmg,maxHp:run.maxHp,multi:run.multi,hp:P.hp,state:state}:null;};}
+
+
+// ======================= v1.4: circle intro cards =======================
+var CARD14=null, card14Skip=false, card14Respawn=false;
+var SIN14=['The Virtuous Unbaptized','The Lustful','The Gluttonous','The Avaricious and the Prodigal','The Wrathful and the Sullen','The Heretics','The Violent','The Fraudulent','The Treacherous'];
+var GUARD14=['Charon, the Ferryman','Minos, Judge of the Damned','Cerberus','The Gilded Pontiff','Phlegyas, Oarsman of the Styx','The Grand Inquisitor','The Thorned Abbess','Geryon','Lucifer'];
+var CARDS14=[
+ {t:'CIRCLE I  \u2014  LIMBO',l:['Thick mist limits your sight to the lantern glow around you.','Enemies in the dark show only as shadows and glowing eyes.','Wraiths flash red eyes and hiss before they lunge from the mist.']},
+ {t:'CIRCLE II  \u2014  LUST',l:['A storm wind pushes you and bends your bolts sideways. Aim into the wind.','Lovers drift in pairs. Kill one, and its partner rages: faster, and hits harder.']},
+ {t:'CIRCLE III  \u2014  GLUTTONY',l:['Cold rain falls. Mud slows you, and grips harder the longer you stand still.','Gluttons swell as they close in, then burst into gore puddles that slow you.']},
+ {t:'CIRCLE IV  \u2014  GREED',l:['Hoarders and wasters roll huge boulders along lanes. Watch for the warning glow.','Coins on the floor are bait: each one you take weighs you down and slows you.']},
+ {t:'CIRCLE V  \u2014  WRATH',l:['The Styx is a swamp that slows you. Only small islands are dry.','Bubbles warn where the sullen hide. They grab your ankles and hold you fast.','The wrathful brawl with each other until you come close.']},
+ {t:'CIRCLE VI  \u2014  HERESY',l:['Burning tombs flare in waves, and the floor near them burns you.','Cracked lids smoke and glow before a tomb flares. Step away.']},
+ {t:'CIRCLE VII  \u2014  THE RIVER OF BLOOD',l:['The river of boiling blood burns you and slows you.','It rises and falls. Watch it swell before it floods the banks.']},
+ {t:'CIRCLE VIII  \u2014  FRAUD',l:['You fight on bridges over the ditches of Malebolge, with pits on both sides.','Some pickups are mimics that bite. Sorcerers fire behind themselves.','Some enemies wear another face and reveal it when you come close.']},
+ {t:'CIRCLE IX  \u2014  TREACHERY',l:['The ice is slippery, and frozen faces beneath it watch you.','Stand still and the frost meter fills. Once it is full, the cold drains your health.','Keep moving.']},
+ {t:'CIRCLE VII  \u2014  THE WOOD OF THE SUICIDES',l:['Trees here bleed and scream when your bolts strike them.','Shot trees may spit thorns back at you. Harpies hunt among them.']},
+ {t:'CIRCLE VII  \u2014  THE BURNING SAND',l:['Fire rains from the sky onto the burning sand.','Glowing circles mark where it will strike. Move out of them.']}
+];
+function card14Index(){if(!room||room.menu||!run)return -1;var w=room.w;
+ if(room.boss)return -1;
+ if(w===6&&room.sub===1)return 9;if(w===6&&room.sub===2)return 10;
+ if(room.sub===0)return w;return -1;}
+function showCard14(short){var ix=card14Index();if(ix<0)return;var C=CARDS14[ix],w=room.w;
+ CARD14={ix:ix,t:0,dur:short?3.8:5.8,title:C.t,sin:SIN14[w],lines:C.l,guard:(room.sub===0?GUARD14[w]:null),short:!!short};
+ banner=null;releaseSticks();}
+var _startStage14=startStage;
+startStage=function(s){_startStage14(s);CARD14=null;try{if(card14Skip)return;showCard14(card14Respawn);card14Respawn=false;}catch(e){logErr('card14',e);}};
+// respawn / continue: shorter card
+var _respawn14=respawnAtCheckpoint;
+respawnAtCheckpoint=function(){card14Respawn=true;try{return _respawn14();}finally{card14Respawn=false;}};
+// pause gameplay while card is up
+var _update14=update;
+update=function(dt){if(CARD14&&state==='play'){CARD14.t+=dt;if(CARD14.t>=CARD14.dur)CARD14=null;T+=dt;return;}return _update14(dt);};
+function dismissCard14(){if(CARD14&&CARD14.t>0.35){CARD14=null;releaseSticks();return true;}return !!CARD14;}
+cv.addEventListener('pointerdown',function(ev){if(CARD14&&state==='play'){ev.preventDefault();ev.stopImmediatePropagation();dismissCard14();}},{passive:false,capture:true});
+window.addEventListener('keydown',function(ev){if(CARD14&&state==='play'&&(ev.code==='Space'||ev.code==='Enter'||ev.code==='KeyJ'||ev.code==='KeyK')){dismissCard14();}},true);
+// drawing
+function wrapText14(g,s,maxW){var words=s.split(' '),lines=[],cur='';for(var i=0;i<words.length;i++){var t=cur?cur+' '+words[i]:words[i];if(g.measureText(t).width>maxW&&cur){lines.push(cur);cur=words[i];}else cur=t;}if(cur)lines.push(cur);return lines;}
+var _render14=render;
+render=function(){_render14();if(!CARD14||state!=='play')return;try{drawCard14();}catch(e){logErr('card14draw',e);}};
+function drawCard14(){var g=ctx,C=CARD14;g.save();g.setTransform(SC*DPR,0,0,SC*DPR,0,0);
+ var a=clamp(Math.min(C.t*4,(C.dur-C.t)*3),0,1);g.globalAlpha=1;
+ g.fillStyle='rgba(0,0,0,0.62)';g.fillRect(0,0,W,H);
+ var pw=Math.min(W-40,640),px=(W-pw)/2;
+ g.font='bold 15px serif';
+ var lines=[];for(var i=0;i<C.lines.length;i++){var wl=wrapText14(g,C.lines[i],pw-56);for(var j=0;j<wl.length;j++)lines.push({s:wl[j],first:j===0});}
+ var lh=21,ph=78+lines.length*lh+(C.guard?20:0)+22,py=(H-ph)/2;
+ g.fillStyle='rgba(14,4,4,0.96)';rr(g,px,py,pw,ph,8);g.fill();
+ g.strokeStyle='#8a1a14';g.lineWidth=2;rr(g,px+1,py+1,pw-2,ph-2,8);g.stroke();
+ g.fillStyle='#5a0806';g.fillRect(px+10,py+50,pw-20,2);
+ txt(g,C.title,W/2,py+22,22,'#f4e4da');
+ txt(g,C.sin.toUpperCase(),W/2,py+42,10,'#c8a060');
+ var y=py+68;
+ for(i=0;i<lines.length;i++){var L=lines[i];
+  if(L.first){g.fillStyle='#c0201a';g.beginPath();g.moveTo(px+30,y-4);g.lineTo(px+35,y+1);g.lineTo(px+30,y+6);g.lineTo(px+25,y+1);g.closePath();g.fill();}
+  txt(g,L.s,px+46,y,15,'#f0e0d8','left','normal');y+=lh;}
+ if(C.guard){txt(g,'Guardian of this circle: '+C.guard,W/2,y+2,11,'#e0a090');y+=20;}
+ var left=Math.max(0,C.dur-C.t);txt(g,'TAP TO CONTINUE',W/2,py+ph-14,10,'#a08880');
+ g.fillStyle='#3a0a08';g.fillRect(px+10,py+ph-4,pw-20,2);g.fillStyle='#c0201a';g.fillRect(px+10,py+ph-4,(pw-20)*(1-left/C.dur),2);
+ g.restore();}
+var _pause14=pauseGame;
+pauseGame=function(){if(CARD14)return;return _pause14();};
+if(DEBUG){window.__cb.card=function(){return CARD14?{ix:CARD14.ix,title:CARD14.title,t:+CARD14.t.toFixed(2),dur:CARD14.dur,lines:CARD14.lines,guard:CARD14.guard}:null;};window.__cb.dismissCard=function(){CARD14=null;};}
 
 })();
 </script><script>
