@@ -1088,7 +1088,7 @@ function drawPause(g){overlayDim(g,0.42);var cx=W*0.3;txt(g,'PAUSED',cx,46,30,'#
  txt(g,'SLAIN '+run.kills+'   PUNISHED '+run.pun+'   ABSOLVED '+run.abs+'   OBOLS '+Math.floor(run.scrap),cx,78,9.5,'#c0a8a0');for(var i=0;i<Math.min(list.length,15);i++)txt(g,list[i],cx,104+i*15,9,'#e8c060');
  var bx=W*0.69-110,by=44;btn(g,bx,by,220,46,'RESUME',function(){state='play';},{hot:1,sz:18});btn(g,bx,by+56,220,36,'SOUND: '+(save.mute?'OFF':'ON'),function(){setMute(!save.mute);},{sz:12});btn(g,bx,by+102,220,36,'FLEE TO THE SURFACE',function(){bank();save.best=Math.max(save.best,run.stage+1);persist();toMenu();},{sz:12});
  drawBrightCtl(g,bx,by+164,220);
- txt(g,'Nine Circles v2.4  errors '+errCount+'  fixes '+wdFixes+'/'+wdKills+'  fps '+Math.round(fps),W*0.3,H-34,8,'#706058');txt(g,'dbg: '+(errLog.length?errLog[errLog.length-1].slice(0,92):'none'),W*0.3,H-22,8,'#806860');if(errLog.length>1)txt(g,errLog[errLog.length-2].slice(0,92),W*0.3,H-11,7,'#605048');}
+ txt(g,'Nine Circles v2.5  errors '+errCount+'  fixes '+wdFixes+'/'+wdKills+'  fps '+Math.round(fps),W*0.3,H-34,8,'#706058');txt(g,'dbg: '+(errLog.length?errLog[errLog.length-1].slice(0,92):'none'),W*0.3,H-22,8,'#806860');if(errLog.length>1)txt(g,errLog[errLog.length-2].slice(0,92),W*0.3,H-11,7,'#605048');}
 function drawEnd(g){var won=state==='win',cx=W*0.3;overlayDim(g,won?0.72:0.62);if(!won){g.globalAlpha=0.5;g.drawImage(redC,0,0,W,H);g.globalAlpha=1;}
  if(won){txt(g,'BEATRICE IS FREE',cx,H*0.2,28,'#f0e8d8');var EL=['Lucifer falls silent in the ice of Cocytus.','The chains break, and Beatrice takes Dante by the hand.','Together they climb out of the dark,','and come forth to see again the stars.'];for(var ei=0;ei<EL.length;ei++)txt(g,EL[ei],cx,H*0.2+30+ei*15,9.5,'#d8c8b8','center','normal');}
  else{txt(g,'YOUR SOUL IS FORFEIT',cx,H*0.28,26,'#d01010');txt(g,'Hell claims another pilgrim. Beatrice waits in the ice.',cx,H*0.28+34,9.5,'#c0a8a0');}
@@ -3663,6 +3663,221 @@ angDiff=function(a,b){var d=b-a;if(!isFinite(d))return 0;if(d>Math.PI||d<-Math.P
 // In the Ascent she is the halo on Dante (p11.js). The descent Lucifer room is unchanged.
 var _drawBeatrice24=drawBeatrice;
 drawBeatrice=function(g){if(room&&(room.asc||(typeof inAsc==='function'&&inAsc()&&run&&run.asc)))return;return _drawBeatrice24(g);};
+
+// ======================= v2.5: boss difficulty curve =======================
+// Approved curve: Charon unchanged; Minos HP trimmed (same look/attacks); later descent bosses scaled up
+// so time-to-kill rises steadily to Lucifer; Ascent bosses scaled up so Uriel sits below Lucifer and the
+// Ascent rises to Michael, the hardest fight. Multipliers apply on top of all earlier scaling.
+var BOSS_HP25={charon:1.0,minos:0.48,cerberus:0.82,pontiff:1.27,phlegyas:1.64,inquisitor:1.50,abbess:1.64,geryon:2.42,lucifer:1.38,
+ uriel:23.0,throne:13.0,ophanG:35.0,templarG:22.0,ironSaint:18.8,raphael:41.0,gabriel:40.0,cherubP:10.5,michael:7.7};
+var BOSS_DMG25={uriel:0.35,throne:0.9,ophanG:0.28,templarG:0.50,ironSaint:0.25,raphael:0.28,gabriel:0.25,cherubP:0.6,michael:0.25};
+var _spawnEnemy25=spawnEnemy;
+spawnEnemy=function(type,x,y){var e=_spawnEnemy25(type,x,y);
+ try{var mh=BOSS_HP25[type];if(mh&&e.boss){e.hp*=mh;e.maxHp=e.hp;}
+  var md=BOSS_DMG25[type];if(md&&e.boss&&room&&room.asc){e.dmg*=md;}}catch(err){logErr('boss25',err);}
+ return e;};
+// Ascent boss fights are much longer than in v2.4, so damage taken per fight grew even though most Ascent
+// boss damage comes from projectiles (not e.dmg). Scale all damage Dante takes while an Ascent boss is alive.
+// Descent: Geryon (and to a lesser extent Phlegyas/Inquisitor) fights are now much longer, so scale damage taken while they are alive.
+var DESC_TAKEN25={geryon:0.50,phlegyas:0.75,inquisitor:0.75};
+var ASC_TAKEN25={uriel:0.32,throne:1.0,ophanG:0.40,templarG:0.55,ironSaint:0.40,raphael:0.40,gabriel:0.35,cherubP:0.6,michael:0.35};
+var _hurtPlayer25=hurtPlayer;
+hurtPlayer=function(d){
+ try{if(room&&room.boss){for(var i=0;i<en.length;i++){var e=en[i];if(!e.boss)continue;if(room.asc&&ASC_TAKEN25[e.type]!==undefined){d*=ASC_TAKEN25[e.type];break;}if(!room.asc&&DESC_TAKEN25[e.type]!==undefined){d*=DESC_TAKEN25[e.type];break;}}}}catch(err){logErr('taken25',err);}
+ return _hurtPlayer25(d);};
+// Level Select: Ascent boss fights are much longer now, and the Ascent Level Select loadouts (Circle VI/VII/VIII
+// descent loadouts) could no longer win most of them. Give Ascent Level Select runs extra bolt damage.
+var LS_ASC_DMG25=4.5, LS25=false;
+var _startAtAscent25=startAtAscent;
+startAtAscent=function(a){var r=_startAtAscent25(a);LS25=true;run.dmg*=LS_ASC_DMG25;run.maxHp=Math.round(run.maxHp*2.0);P.hp=run.maxHp;return r;};
+var _startAtCircle25=startAtCircle;
+startAtCircle=function(c){LS25=false;return _startAtCircle25(c);};
+var _newRun25=newRun;
+newRun=function(){LS25=false;return _newRun25.apply(this,arguments);};
+// Descent Level Select: circles IV-VI (Pontiff, Phlegyas, Inquisitor) loadouts lost to the longer boss fights. Extra bolt damage for those Level Select starts only.
+var LS_DESC_DMG25={0:1.9,1:1.3,2:1.25,3:1.7,4:2.1,5:1.8,7:1.5};
+var LS_DESC_HP25={0:1.8,1:1.3,2:1.2,3:1.3,4:1.6,5:1.2,7:1.4};
+var _startAtCircle25b=startAtCircle;
+startAtCircle=function(c){var r=_startAtCircle25b(c);if(LS_DESC_DMG25[c])run.dmg*=LS_DESC_DMG25[c];if(LS_DESC_HP25[c]){run.maxHp=Math.round(run.maxHp*LS_DESC_HP25[c]);P.hp=run.maxHp;}return r;};
+
+// ======================= v2.5: boss finishers =======================
+// When a boss reaches 0 HP it staggers (kneeling/reeling, invulnerable, harmless). Dante closes in and performs
+// an automatic themed finisher (slow motion, zoom, shake, gore). Afterwards the normal killEnemy runs, so all
+// boss-death triggers (Lucifer/Beatrice, Michael ending, room clear) fire as before. Bosses never changed the
+// absolve/punish tally, and this keeps it that way.
+var BF25=null,BF_PEND25=null;
+var BF_DUR25={charon:3.0,minos:3.0,cerberus:3.2,pontiff:3.0,phlegyas:3.0,inquisitor:3.0,abbess:3.0,geryon:3.2,lucifer:3.6,
+ uriel:3.2,throne:3.2,ophanG:3.2,templarG:3.0,ironSaint:3.0,raphael:3.2,gabriel:3.2,cherubP:3.4,michael:4.0};
+var BF_NAME25={charon:'CHARON',minos:'MINOS',cerberus:'CERBERUS',pontiff:'THE GILDED PONTIFF',phlegyas:'PHLEGYAS',inquisitor:'THE GRAND INQUISITOR',abbess:'THE THORNED ABBESS',geryon:'GERYON',lucifer:'LUCIFER',
+ uriel:'URIEL',throne:'THE THRONE',ophanG:'THE GREAT OPHAN',templarG:'THE GRAND TEMPLAR',ironSaint:'THE IRON SAINT',raphael:'RAPHAEL',gabriel:'GABRIEL',cherubP:'THE CHERUB PRINCE',michael:'MICHAEL'};
+function bfHoly25(e){return !!(e.holy||(room&&room.asc&&typeof ASC_BOSS_ED!=='undefined'&&ASC_BOSS_ED[e.type]));}
+function bfIsBoss25(e){return !!(e&&e.boss&&BF_DUR25[e.type]);}
+function startBF25(e){
+ if(BF25)return;
+ var dur=BF_DUR25[e.type]||3.0;
+ BF25={e:e,t:0,dur:dur,type:e.type,holy:bfHoly25(e),hits:0,killed:false,side:P.x<e.x?-1:1,px0:P.x,py0:P.y};
+ if(BF25.side===0)BF25.side=-1;
+ e.hp=1;e.bf25=1;e.kx=0;e.ky=0;e.st='walk';e.burnT=0;
+ // clear leftovers
+ for(var k=en.length-1;k>=0;k--){if(en[k]!==e){en[k].dead=true;gore(en[k].x,en[k].y,6,en[k].r,ED[en[k].type].gib);en.splice(k,1);}}
+ room.portals=[];room.queue=[];eb.length=0;bul.length=0;tels.length=0;nades.length=0;
+ if(fin)fin=null;
+ P.inv=Math.max(P.inv,dur+1);releaseSticks();joy.x=joy.y=0;aim.on=false;
+ slowT=Math.max(slowT,dur);sfx('bell');shake=Math.max(shake,8);
+ texts.push({x:e.x,y:e.y-e.r-26,s:(BF_NAME25[e.type]||'THE GUARDIAN')+' STAGGERS',c:'255,200,120',t:1.2,sz:13});
+}
+var _hurtEnemy25f=hurtEnemy;
+hurtEnemy=function(e,d,src){
+ if(e&&(e.bf25||e.bfPend25))return;
+ return _hurtEnemy25f(e,d,src);};
+// freeze boss AI while staggered / finishing
+var _aiEnemy25f=aiEnemy;
+aiEnemy=function(e,dt,sm,d,ux,uy){if(e.bf25){e.kx=0;e.ky=0;return;}return _aiEnemy25f(e,dt,sm,d,ux,uy);};
+if(typeof aiBoss==='function'){var _aiBoss25f=aiBoss;aiBoss=function(e,dt,sm,d,ux,uy){if(e.bf25){e.kx=0;e.ky=0;return;}return _aiBoss25f(e,dt,sm,d,ux,uy);};}
+function bfBurst25(x,y,n,holy,big){var cols=holy?['255,250,220','255,225,140','200,20,30','255,240,200']:['120,5,5','170,10,10','80,0,0'];
+ gore(x,y,n,big||14,cols);shake=Math.max(shake,big?14:9);
+ for(var i=0;i<(holy?10:0);i++)parts.push({k:'f',x:x+rnd(-8,8),y:y+rnd(-8,8),vx:rnd(-60,60),vy:rnd(-120,-20),t:rnd(0.4,0.9),max:0.9,s:rnd(2,4),fr:2,em:1,c:i%2?'255,240,190':'255,255,255'});}
+function bfHit25(B,n,big){var e=B.e;bfBurst25(e.x+rnd(-e.r*0.4,e.r*0.4),e.y-e.r*0.3+rnd(-e.r*0.3,e.r*0.3),n,B.holy,big);sfx(B.holy&&B.hits%2?'holy':'gib');B.hits++;P.recoil=1;}
+function updBF25(dt){var B=BF25,e=B.e;B.t+=dt;
+ // particles/flash/shake still animate (the normal update is skipped while the finisher plays)
+ for(var pi=parts.length-1;pi>=0;pi--)updPart(pi,dt);
+ shake*=Math.exp(-10*dt);flashW=Math.max(0,flashW-dt*1.2);redF=Math.max(0,redF-dt*1.6);
+ for(var li=lights.length-1;li>=0;li--){lights[li].t-=dt;lights[li].a=lights[li].t/lights[li].max;if(lights[li].t<=0)lights.splice(li,1);}
+ for(var ti=texts.length-1;ti>=0;ti--){texts[ti].t-=dt;texts[ti].y-=dt*14;if(texts[ti].t<=0)texts.splice(ti,1);}var t=B.t,dur=B.dur;
+ P.inv=Math.max(P.inv,0.3);eb.length=0;bul.length=0;tels.length=0;nades.length=0;
+ // Dante closes in during the first 0.7 s (real time)
+ var tx=e.x+B.side*(e.r+P.r+2),ty=e.y+4;
+ if(t<0.7){var k=Math.min(1,dt*7);P.x+=(tx-P.x)*k;P.y+=(ty-P.y)*k;}
+ else{P.x+=(tx-P.x)*Math.min(1,dt*10);P.y+=(ty-P.y)*Math.min(1,dt*10);}
+ P.face=B.side<0?0:Math.PI;P.moving=false;
+ slowT=Math.max(slowT,0.2);
+ // hit schedule per boss: hits between 0.8 and dur-0.7, final blow at dur-0.55
+ var nH=B.type==='michael'?7:(B.type==='cerberus'?4:3);
+ for(var h=0;h<nH;h++){var th=0.85+h*(dur-1.6)/nH;if(B.hits===h&&t>=th){bfHit25(B,B.type==='michael'?26:16,B.type==='michael'?18:12);}}
+ if(!B.killed&&t>=dur-0.5){B.killed=true;B.final=true;
+  bfBurst25(e.x,e.y,B.type==='michael'?140:80,B.holy,B.type==='michael'?30:22);sfx('boom');sfx('finish');sfx('roar');
+  shake=Math.max(shake,B.type==='michael'?30:20);flashW=Math.max(flashW,B.type==='michael'?0.45:0.35);
+  lights.push({x:e.x,y:e.y,r:B.type==='michael'?380:260,a:1,t:0.8,max:0.8,col:B.holy?'255,240,200':'255,80,40'});
+  if(B.type==='michael'){for(var q=0;q<6;q++){lights.push({x:e.x+rnd(-60,60),y:e.y+rnd(-60,60),r:160,a:1,t:1.0,max:1.0,col:q%2?'255,220,120':'255,255,255'});}sfx('holy');sfx('bell');}
+  e.bfDead25=1;}
+ if(t>=dur){BF25=null;e.bf25=0;e.bfDone25=1;window.__zoom=null;slowT=0;killEnemy(e,false);P.inv=Math.max(P.inv,0.8);}
+}
+var _updPlay25f=updPlay;
+updPlay=function(dt){if(BF_PEND25){var pe=BF_PEND25;BF_PEND25=null;if(en.indexOf(pe)>=0&&!pe.dead&&!BF25)startBF25(pe);}
+ if(BF25){ if(state!=='play'){return _updPlay25f(dt);} updBF25(dt);return;} return _updPlay25f(dt);};
+// zoom toward the pair
+var _render25f=render;
+render=function(){var set=false;
+ if(BF25&&state==='play'&&!window.__zoom){var B=BF25,e=B.e;var k=Math.sin(Math.PI*clamp(B.t/B.dur,0,1));var zm=B.type==='michael'?0.75:0.5;
+  window.__zoom={z:1+zm*k,x:(P.x+e.x)/2,y:(P.y+e.y)/2};set=true;}
+ var rr=_render25f();
+ if(set){window.__zoom=null;if(BF25&&BF25.killed&&state==='play'){try{var g2=ctx;g2.save();g2.setTransform(SC*DPR,0,0,SC*DPR,0,0);txt(g2,(BF_NAME25[BF25.type]||'THE GUARDIAN')+' IS DESTROYED',W/2,H-58,16,BF25.holy?'#fff4d0':'#ffb090');g2.restore();}catch(e3){}}}
+ return rr;};
+// visuals: staggered pose + themed effects
+function bfLine25(g,x1,y1,x2,y2,w,c){g.strokeStyle=c;g.lineWidth=w;g.lineCap='round';g.beginPath();g.moveTo(x1,y1);g.lineTo(x2,y2);g.stroke();}
+function drawBFOverlay25(g){if(!BF25)return;var B=BF25,e=B.e,t=B.t,r=e.r,k=clamp(t/B.dur,0,1),x=e.x,y=e.y,i,a;
+ var fin=B.killed?1:0;g.save();
+ var prog=clamp((t-0.8)/(B.dur-1.3),0,1);
+ switch(B.type){
+ case 'charon': // Dante snaps the ferryman's oar and drives the broken shaft through him
+  bfLine25(g,x-r*1.3,y-r*1.2+prog*r*0.6,x+r*1.3,y+r*0.6-prog*r*0.3,4,'#3a2a1a');
+  if(prog>0.45){bfLine25(g,x-r*1.3,y-r*1.2+prog*r*0.6,x+r*1.3,y+r*0.6-prog*r*0.3,1.5,'#8a6a40');g.strokeStyle='rgba(150,190,220,0.5)';g.lineWidth=2;g.beginPath();g.arc(x,y+r*0.8,r*(0.6+prog),0,6.28);g.stroke();}
+  break;
+ case 'minos': // his own tail is torn off and used to strangle him
+  g.strokeStyle='#3a5a2a';g.lineWidth=4;g.beginPath();for(i=0;i<=20;i++){var u=i/20;var aa=u*9+t*3;var rr=r*(1.2-0.7*prog*u);var px=x+Math.cos(aa)*rr,py=y-r*0.2+Math.sin(aa)*rr*0.6;if(i===0)g.moveTo(px,py);else g.lineTo(px,py);}g.stroke();
+  break;
+ case 'cerberus': // three heads taken one by one
+  for(i=0;i<3;i++){var hx=x+(i-1)*r*0.7,hy=y-r*1.0;if(prog>(i+1)/4){g.fillStyle='#5a0505';circ(g,hx,hy+r*0.3,r*0.22);blood(hx,hy,1.57,2,['#7a0a0a']);}
+   else{g.fillStyle='#4a3028';circ(g,hx,hy,r*0.3);g.fillStyle='#ff3020';circ(g,hx-2,hy-1,1.5);circ(g,hx+2,hy-1,1.5);}}
+  break;
+ case 'pontiff': // the gold mitre is split and molten gold pours out
+  g.fillStyle='#d8b040';g.beginPath();g.moveTo(x-r*0.4,y-r*1.3);g.lineTo(x,y-r*2.0+prog*r*0.3);g.lineTo(x+r*0.4,y-r*1.3);g.closePath();g.fill();
+  if(prog>0.3){bfLine25(g,x,y-r*2.0,x+prog*3,y-r*0.9,2,'#3a2000');g.fillStyle='rgba(255,200,60,0.8)';for(i=0;i<5;i++)g.fillRect(x-6+i*3,y-r*0.9+((t*60+i*9)%(r*1.4)),1.6,7);}
+  break;
+ case 'phlegyas': // dragged down into his own burning river
+  g.fillStyle='rgba(220,60,20,'+(0.25+0.35*prog)+')';ell(g,x,y+r*0.9,r*1.6,r*0.55);
+  if(prog>0.3){for(i=0;i<6;i++){g.fillStyle='rgba(255,'+(120+i*15)+',30,0.7)';circ(g,x+rnd(-r,r),y+r*0.7-prog*r*0.6-i*2,3+rnd(0,3));}}
+  break;
+ case 'inquisitor': // bound to his own rack and broken
+  g.strokeStyle='#2a1a12';g.lineWidth=3;g.strokeRect(x-r*1.2,y-r*1.3,r*2.4,r*2.4);
+  g.strokeStyle='#8a8070';g.lineWidth=1.2;for(i=-1;i<=1;i+=2){g.beginPath();g.moveTo(x+i*r*1.2,y-r*1.3);g.lineTo(x+i*r*(0.5-0.2*prog),y);g.stroke();}
+  if(prog>0.5){bfLine25(g,x-r*0.6,y-r*0.2,x+r*0.6,y+r*0.3,2,'#d8c8a0');}
+  break;
+ case 'abbess': // wrapped in her own thorned chains
+  g.strokeStyle='#2a3a1a';g.lineWidth=2.5;for(i=0;i<4;i++){g.beginPath();g.ellipse(x,y-r*0.2+i*r*0.35,r*(1.1-0.4*prog),r*0.3,0.2*i,0,6.28);g.stroke();}
+  g.fillStyle='#5a7a30';for(i=0;i<10;i++){var ta=i*0.63;circ(g,x+Math.cos(ta)*r*(1.1-0.4*prog),y-r*0.2+Math.sin(ta)*r*0.5,1.6);}
+  break;
+ case 'geryon': // wings ripped off, then the scorpion tail severed
+  for(i=-1;i<=1;i+=2){g.save();g.translate(x+i*r*(1.0+prog*1.2),y-r*0.6-prog*r*0.8);g.rotate(i*(0.4+prog*2));g.fillStyle='rgba(90,106,58,0.9)';g.beginPath();g.moveTo(0,0);g.lineTo(i*r*1.4,-r*0.6);g.lineTo(i*r*1.1,r*0.5);g.closePath();g.fill();g.restore();}
+  if(prog>0.6){bfLine25(g,x+r*0.8,y+r*0.8,x+r*1.6+prog*r,y+r*1.2,3,'#8a7a4a');}
+  break;
+ case 'lucifer': // the three mouths are torn apart and the ice shatters under him
+  g.strokeStyle='rgba(200,230,255,'+(0.4+0.4*prog)+')';g.lineWidth=1.5;for(i=0;i<9;i++){var la=i*0.7;g.beginPath();g.moveTo(x,y+r*0.8);g.lineTo(x+Math.cos(la)*r*(0.5+2*prog),y+r*0.8+Math.sin(la)*r*(0.3+0.8*prog));g.stroke();}
+  for(i=-1;i<=1;i++){g.fillStyle=prog>0.5?'#200000':'#5a0a0a';ell(g,x+i*r*0.55,y-r*0.7,r*0.22,r*(0.3+0.2*prog));}
+  break;
+ case 'uriel': // his flaming sword is turned and driven through his own halo
+  g.save();g.translate(x,y-r*0.4);g.rotate(-1.2+prog*2.6);bfLine25(g,0,r*0.8,0,-r*1.8,4,'#ffb040');bfLine25(g,0,r*0.8,0,-r*1.8,1.5,'#fff0c0');g.restore();
+  g.strokeStyle='rgba(255,160,40,'+(0.8-0.5*prog)+')';g.lineWidth=3;g.beginPath();g.ellipse(x,y-r*1.3,r*0.7,r*0.25,0,0,6.28);g.stroke();
+  break;
+ case 'throne': // the burning wheels are shattered and the throne toppled
+  for(i=0;i<2;i++){g.save();g.translate(x+(i?1:-1)*r*(1.1+prog),y+r*0.4+prog*r*0.8);g.rotate(t*(i?3:-3));g.strokeStyle='#ffd070';g.lineWidth=2;g.beginPath();g.arc(0,0,r*0.6*(1-prog*0.5),0,6.28);g.stroke();for(var s2=0;s2<6;s2++){bfLine25(g,0,0,Math.cos(s2*1.047)*r*0.6,Math.sin(s2*1.047)*r*0.6,1,'#ff9030');}g.restore();}
+  break;
+ case 'ophanG': // the rings of eyes are torn apart one by one
+  for(i=0;i<3;i++){var rp=clamp(prog*3-i,0,1);g.strokeStyle='rgba(255,220,120,'+(0.9-0.7*rp)+')';g.lineWidth=3;g.beginPath();g.ellipse(x,y,r*(1.2+i*0.35)+rp*r*1.5,r*(0.5+i*0.15)+rp*r*0.6,i*0.8+rp*2,0,6.28);g.stroke();}
+  break;
+ case 'templarG': // helm split, then the greatsword snapped
+  bfLine25(g,x-r*0.3,y-r*1.2,x+r*0.2*prog,y-r*0.4,2,'#201008');
+  g.save();g.translate(x+r*1.1,y);g.rotate(0.8+prog*1.5);bfLine25(g,0,r*1.4,0,-r*0.2,4,'#c8c8d0');if(prog>0.5)bfLine25(g,0,-r*0.2,r*0.5,-r*1.2,4,'#c8c8d0');g.restore();
+  break;
+ case 'ironSaint': // his own spikes driven inward
+  for(i=0;i<10;i++){var sa=i*0.628;var sr=r*(1.8-1.1*prog);bfLine25(g,x+Math.cos(sa)*sr,y+Math.sin(sa)*sr,x+Math.cos(sa)*(sr+r*0.5),y+Math.sin(sa)*(sr+r*0.5),2.5,'#8a8a90');}
+  break;
+ case 'raphael': // his healing censers are smashed and the light drains away
+  for(i=0;i<3;i++){var ca=t*2+i*2.1;var cx2=x+Math.cos(ca)*r*1.4,cy2=y+Math.sin(ca)*r*0.8;if(prog>(i+1)/4){g.fillStyle='#6a6a70';circ(g,cx2,cy2+prog*r,3);}else{g.strokeStyle='#d8c070';g.lineWidth=1;g.beginPath();g.moveTo(x,y-r);g.lineTo(cx2,cy2);g.stroke();g.fillStyle='#e8c860';circ(g,cx2,cy2,4);}}
+  break;
+ case 'gabriel': // the trumpet is bent and rammed through him
+  g.save();g.translate(x,y);g.rotate(Math.PI*prog);g.fillStyle='#e8c860';g.beginPath();g.moveTo(-r*1.2,-2);g.lineTo(r*0.8,-4);g.lineTo(r*1.3,-r*0.4);g.lineTo(r*1.3,r*0.4);g.lineTo(r*0.8,4);g.lineTo(-r*1.2,2);g.closePath();g.fill();g.restore();
+  break;
+ case 'cherubP': // all four wings severed, feathers of light scatter
+  for(i=0;i<4;i++){var wa=-2.4+i*1.6;var wd=r*(0.9+prog*1.8);g.save();g.translate(x+Math.cos(wa)*wd,y+Math.sin(wa)*wd*0.7-prog*r);g.rotate(wa+prog*3*(i%2?1:-1));g.fillStyle='rgba(240,230,255,0.85)';g.beginPath();g.moveTo(0,0);g.quadraticCurveTo(r*0.8,-r*0.6,r*1.5,0);g.quadraticCurveTo(r*0.8,r*0.4,0,0);g.fill();g.restore();}
+  break;
+ case 'michael': // the most spectacular: armor already broken; wings of light torn away, sword shattered, then a pillar of light and gore
+  for(i=-1;i<=1;i+=2){g.save();g.translate(x+i*r*(1.0+prog*2.0),y-r*0.3-prog*r*1.5);g.rotate(i*prog*2.5);g.fillStyle='rgba(255,250,230,'+(0.9-0.3*prog)+')';g.beginPath();g.moveTo(0,0);g.quadraticCurveTo(i*r*1.2,-r*1.2,i*r*2.4,-r*0.2);g.quadraticCurveTo(i*r*1.2,r*0.6,0,0);g.fill();g.restore();}
+  for(i=0;i<5;i++){if(prog>i/6){g.save();g.translate(x+r*0.9+(i-2)*r*0.35*prog*2,y-r*1.2-i*r*0.3*prog);g.rotate(i+prog*4);bfLine25(g,0,0,0,-r*0.6,3,'#e0e8f0');g.restore();}}
+  if(fin){var pg=g.createLinearGradient(0,0,0,y);pg.addColorStop(0,'rgba(255,255,240,0)');pg.addColorStop(1,'rgba(255,245,210,0.5)');g.fillStyle=pg;g.fillRect(x-r*0.9,TOP,r*1.8,y-TOP+r);
+   g.strokeStyle='rgba(255,240,200,0.55)';g.lineWidth=3;for(i=0;i<12;i++){var ra=i*0.524+t;g.beginPath();g.moveTo(x,y);g.lineTo(x+Math.cos(ra)*r*4,y+Math.sin(ra)*r*4);g.stroke();}}
+  break;
+ }
+ // blood / light spray during hits
+ g.restore();
+ // caption near the end
+
+}
+var _drawCreatures25f=drawCreatures;
+drawCreatures=function(g){_drawCreatures25f(g);try{drawBFOverlay25(g);}catch(err){logErr('bfdraw',err);}};
+// staggered look: tilt the boss while reeling (wrap drawEnemy)
+var _drawEnemy25f=drawEnemy;
+drawEnemy=function(g,e){if(e.bf25&&!e.bfDead25){g.save();g.translate(e.x,e.y);var kk=BF25?clamp(BF25.t/0.6,0,1):1;g.rotate(0.35*kk*(BF25&&BF25.side<0?1:-1));g.scale(1,1-0.18*kk);g.translate(-e.x,-e.y);_drawEnemy25f(g,e);g.restore();
+   // kneel shadow ring
+   g.strokeStyle='rgba(255,180,80,0.5)';g.lineWidth=2;g.beginPath();g.ellipse(e.x,e.y+e.r*0.8,e.r*1.2,e.r*0.4,0,0,6.28);g.stroke();return;}
+ if(e.bfDead25){g.save();g.globalAlpha=0.8;g.translate(e.x,e.y);g.rotate(0.9*(BF25&&BF25.side<0?1:-1));g.scale(1.05,0.55);g.translate(-e.x,-e.y);_drawEnemy25f(g,e);g.restore();return;}
+ return _drawEnemy25f(g,e);};
+if(DEBUG){
+ window.__cb.bf25=function(){return BF25?{type:BF25.type,t:+BF25.t.toFixed(2),dur:BF25.dur,killed:BF25.killed}:null;};
+ window.__cb.bfStart25=function(){for(var i=0;i<en.length;i++){if(bfIsBoss25(en[i])&&en[i].spawnT<=0){startBF25(en[i]);return en[i].type;}}return null;};
+ window.__cb.weak25=function(){for(var i=0;i<en.length;i++){if(bfIsBoss25(en[i])){en[i].hp=Math.min(en[i].hp,en[i].maxHp*0.01);return en[i].hp;}}return null;};
+ window.__cb.proj25=function(){return {eb:eb.length,bul:bul.length,tels:tels.length,nades:nades.length};};
+ window.__cb.bfSkip25=function(){if(BF25){var e=BF25.e;BF25=null;e.bf25=0;e.bfDone25=1;window.__zoom=null;slowT=0;killEnemy(e,false);}};
+}
+
+
+var _killEnemy25f=killEnemy;
+killEnemy=function(e,fini){
+ if(bfIsBoss25(e)&&!fini&&!e.bfDone25&&!e.bf25){
+  if(BF25)return; // another boss finisher running
+  if(e.bfPend25)return;
+  e.hp=1;e.bfPend25=1;BF_PEND25=e;e.dead=false;return;}
+ return _killEnemy25f(e,fini);};
 
 })();
 </script><script>
