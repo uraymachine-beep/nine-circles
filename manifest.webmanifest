@@ -1,7 +1,7 @@
 {
- "name": "Nine Circles",
- "short_name": "Nine Circles",
- "description": "The Descent of Dante: a dark twin-stick crossbow game.",
+ "name": "Limbo",
+ "short_name": "Limbo",
+ "description": "Limbo: a dark three-quarter-view crossbow game.",
  "start_url": "./index.html",
  "scope": "./",
  "display": "fullscreen",
