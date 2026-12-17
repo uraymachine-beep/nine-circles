@@ -1,7 +1,7 @@
 {
- "name": "Limbo",
- "short_name": "Limbo",
- "description": "Limbo: a dark three-quarter-view crossbow game.",
+ "name": "Nine Circles",
+ "short_name": "Nine Circles",
+ "description": "Nine Circles: Dante's full descent through the nine circles in three-quarter view.",
  "start_url": "./index.html",
  "scope": "./",
  "display": "fullscreen",
