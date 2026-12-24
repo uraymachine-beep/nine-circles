@@ -1,7 +1,7 @@
 {
  "name": "Nine Circles",
  "short_name": "Nine Circles",
- "description": "Nine Circles: Dante's full descent through the nine circles in three-quarter view.",
+ "description": "Nine Circles: Dante's full Descent and Ascent through the nine circles in three-quarter SNES style.",
  "start_url": "./index.html",
  "scope": "./",
  "display": "fullscreen",
